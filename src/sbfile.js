@@ -228,8 +228,7 @@ let wid=0;
 function widget(host,o){
   o=o||{}; const id="fz"+(++wid); const docs=[]; let canImg=false;
   host.innerHTML=`<div class="fz" id="${id}">
-    <div class="fz-drop" tabindex="0" role="button" aria-describedby="${id}h">${ICO_DOC}<div><b>${esc(o.label||"Add a study guide or notes file")}</b><span id="${id}h">Drop it here or <u>choose a file</u> · PDF, Word, PowerPoint, Excel, text<span class="fz-img"> or a photo</span></span></div></div>
-    <input type="file" multiple accept="${ACCEPT}" hidden>
+    <label class="fz-drop" aria-describedby="${id}h"><input class="fz-inp" type="file" multiple accept="${ACCEPT}">${ICO_DOC}<div><b>${esc(o.label||"Add a study guide or notes file")}</b><span id="${id}h">Drop it here or <u>choose a file</u> · PDF, Word, PowerPoint, Excel, text<span class="fz-img"> or a photo</span></span></div></label>
     <ul class="fz-list" aria-live="polite"></ul></div>`;
   const root=host.querySelector(".fz"), drop=root.querySelector(".fz-drop"), inp=root.querySelector("input"), list=root.querySelector(".fz-list");
   const imgNote=()=>{ root.querySelector(".fz-img").hidden=!canImg; };
@@ -258,8 +257,13 @@ function widget(host,o){
       paint(); o.onChange&&o.onChange(api);
     }
   }
-  drop.onclick=()=>inp.click();
-  drop.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); inp.click(); } };
+  /* The click lands on the real file input inside the label, so the browser opens its own picker with no scripted click.
+     Where the page is top-level in Chrome or Edge, the picker opens in Downloads instead (other browsers don't let a page pick the folder). */
+  let topLevel=false; try{ topLevel=window.top===window.self; }catch(e){}
+  const fsPick=topLevel&&typeof window.showOpenFilePicker==="function";
+  const pickFS=async()=>{ try{ const hs=await window.showOpenFilePicker({multiple:true,startIn:"downloads"}); add(await Promise.all(hs.map(h=>h.getFile()))); }catch(e){ if(!e||e.name!=="AbortError") inp.click(); } };
+  drop.addEventListener("click",e=>{ if(fsPick){ e.preventDefault(); pickFS(); } });
+  inp.addEventListener("keydown",e=>{ if(fsPick&&(e.key==="Enter"||e.key===" ")){ e.preventDefault(); pickFS(); } });
   inp.onchange=()=>{ const f=[...inp.files]; inp.value=""; add(f); };
   const zone=o.dropZone||root;
   zone.addEventListener("dragover",e=>{ if([...(e.dataTransfer&&e.dataTransfer.types||[])].includes("Files")){ e.preventDefault(); root.classList.add("over"); } });
