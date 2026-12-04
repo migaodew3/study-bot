@@ -434,8 +434,20 @@ footer{font-size:.8rem;color:var(--ink-faint);text-align:center}
 
 /* bento grid of classes */
 .sb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
-.sb-card.cls{padding:18px 20px 16px;cursor:pointer;display:flex;flex-direction:column;gap:8px;transition:transform .12s,border-color .12s}
+.sb-card.cls{position:relative;padding:18px 20px 16px;cursor:pointer;display:flex;flex-direction:column;gap:8px;transition:transform .12s,border-color .12s}
 .sb-card.cls:hover{transform:translateY(-2px);border-color:var(--blue)}
+.sb-card.cls .cls-top{padding-right:34px}
+.cls-del{position:absolute;top:10px;right:10px;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:var(--ink-soft);cursor:pointer;opacity:.75;transition:background .12s,color .12s,opacity .12s}
+.cls-del svg{width:16px;height:16px}
+.cls-del:hover,.cls-del:focus-visible{opacity:1;background:var(--red-wash);color:var(--red)}
+.cls-del:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.sb-confirm{border:0;border-radius:18px;padding:24px 24px 20px;max-width:420px;width:calc(100% - 40px);background:var(--sheet);color:var(--ink);font-family:var(--f-body);border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.sb-confirm::backdrop{background:rgba(0,0,0,.45)}
+.sb-confirm h2{margin:0 0 8px;font-size:1.2rem;font-weight:900;letter-spacing:-.01em}
+.sb-confirm p{margin:0 0 18px;line-height:1.45}
+.sb-confirm .cf-row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.sb-confirm .cf-del{background:var(--red);color:#fff;border:0;border-radius:999px;padding:9px 18px;font:inherit;font-weight:800;cursor:pointer}
+.sb-confirm .cf-del:hover{filter:brightness(1.08)}
 .sb-card.cls h2{margin:4px 0 0;font-size:1.2rem;font-weight:900;letter-spacing:-.01em}
 .cls-sub{margin:0;color:var(--ink-soft);font-size:.9rem}
 .cls-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -1721,6 +1733,23 @@ function classes(){
   return out;
 }
 const clsById=id=>classes().find(c=>c.id===id);
+/* ask before deleting a class: a modal that defaults to Cancel; resolves true only on "Delete class" */
+function confirmDelete(c){
+  return new Promise(res=>{
+    const n=itemsOf(c).length, d=document.createElement("dialog"); d.className="sb-confirm"; d.setAttribute("aria-labelledby","cfH");
+    d.innerHTML=`<h2 id="cfH">Delete “${esc(c.title)}”?</h2><p>This removes the class, its ${n} question${n===1?"":"s"} and all your progress in it. It can't be undone.</p>
+      <div class="cf-row"><button type="button" class="sb-ghost" value="no" autofocus>Cancel</button><button type="button" class="cf-del" value="yes">Delete class</button></div>`;
+    let ok=false;
+    d.querySelectorAll("button").forEach(b=>b.onclick=()=>{ ok=b.value==="yes"; d.close(); });
+    d.addEventListener("close",()=>{ d.remove(); res(ok); });
+    d.addEventListener("click",e=>{ if(e.target===d) d.close(); });
+    document.body.appendChild(d); d.showModal(); d.querySelector('[value="no"]').focus();
+  });
+}
+async function deleteClass(c){
+  const m=meta(); m.order=m.order.filter(x=>x!==c.id); delete m.exam[c.id]; save("meta");
+  await delDoc("cls-"+c.id); await delDoc("cls-x-"+c.id); await delDoc("srs-"+c.id);
+}
 /* add items (and any new units) to a class; built-in classes keep additions in their own doc */
 function addToClass(c,items,units){
   units=(units||[]).filter(u=>u&&u.id&&!(c.units||[]).some(x=>x.id===u.id));
@@ -1878,6 +1907,7 @@ function home(r){
     ${cs.map(c=>{ const due=dueList(c).length, take=al[c.id]||0, nw=newList(c).length, ret=retention(c), m=mastery(c), ex=examOf(c.id);
       const left=ex&&ex>=t0?Math.round((ex-t0)/DAY):null;
       return `<article class="sb-card cls" data-open="${esc(c.id)}" tabindex="0" role="button" aria-label="Open ${esc(c.title)}">
+        <button type="button" class="cls-del" data-del="${esc(c.id)}" aria-label="Delete ${esc(c.title)}" title="Delete class">${ICO.x}</button>
         <div class="cls-top"><span class="mark sb-mark">${esc(c.mark||c.title.slice(0,2))}</span><span class="chip-p">${esc((PROFILES[c.profile]||PROFILES.hybrid).name)}</span>${left!==null?`<span class="chip-x">${left===0?"Exam today":left+" day"+(left===1?"":"s")+" to exam"}</span>`:""}</div>
         <h2>${esc(c.title)}</h2><p class="cls-sub">${esc(c.sub||"")}</p>
         <div class="cls-bar" aria-label="Mastery ${m.pct}%"><span style="width:${m.pct}%"></span></div>
@@ -1889,7 +1919,8 @@ function home(r){
       </article>`; }).join("")}
     <button class="sb-card add" id="sbNew" type="button">${ICO.plus}<b>New class</b><span>Tell it what you're studying and how you'll be tested. It picks the methods and writes the questions.</span></button>
   </div>`;
-  $$("[data-open]").forEach(el=>{ const go=()=>{ const id=el.dataset.open; id==="ita"?show("italian"):show("class",{cid:id}); }; el.onclick=go; el.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){e.preventDefault();go();} }; });
+  $$("[data-open]").forEach(el=>{ const go=()=>{ const id=el.dataset.open; id==="ita"?show("italian"):show("class",{cid:id}); }; el.onclick=go; el.onkeydown=e=>{ if(e.target!==el) return; if(e.key==="Enter"||e.key===" "){e.preventDefault();go();} }; });
+  $$("[data-del]").forEach(b=>{ b.onclick=async e=>{ e.stopPropagation(); const c=clsById(b.dataset.del); if(!c) return; if(await confirmDelete(c)){ await deleteClass(c); render(); } else b.focus(); }; b.onkeydown=e=>e.stopPropagation(); });
   $("#sbNew").onclick=()=>show("new");
   $("#sbSettings").onclick=()=>show("settings");
 }
@@ -1965,7 +1996,7 @@ function classView(r,c){
   <div class="sb-units">${units.map(u=>{ const mm=mastery(c,u.id); return `<button class="unit-c" data-unit="${esc(u.id)}" type="button"><b>${esc(u.name)}</b><small>${esc(u.blurb||"")}</small><span class="cls-bar"><span style="width:${mm.pct}%"></span></span><em>${mm.learned} of ${mm.total} started${mm.strong?` · ${mm.strong} solid`:""}</em></button>`; }).join("")}</div>
   ${guideSec(c)}
   ${retiredN?`<p class="sb-note">${retiredN} card${retiredN===1?"":"s"} with last year's figures retired themselves so you don't drill stale numbers.</p>`:""}
-  ${!c.builtin?`<div class="danger-row"><button class="sb-ghost" id="sbEdit" type="button">Edit questions</button><button class="sb-ghost red" id="sbDel" type="button">Delete class</button></div>`:c.extraN?`<div class="danger-row"><button class="sb-ghost" id="sbEdit" type="button">Edit the ${c.extraN} question${c.extraN===1?"":"s"} you added</button></div>`:""}`;
+  <div class="danger-row">${!c.builtin?`<button class="sb-ghost" id="sbEdit" type="button">Edit questions</button>`:c.extraN?`<button class="sb-ghost" id="sbEdit" type="button">Edit the ${c.extraN} question${c.extraN===1?"":"s"} you added</button>`:""}<button class="sb-ghost red" id="sbDel" type="button">Delete class</button></div>`;
   const ex=$("#sbExam"); ex.onchange=()=>{ if(ex.value) m.exam[c.id]=ex.value; else delete m.exam[c.id]; save("meta"); render(); };
   $$("[data-act]").forEach(b=>b.onclick=()=>{ const a=b.dataset.act;
     if(a==="review") startSession(c,due.slice(0,take),{title:"Today's review"});
@@ -1982,8 +2013,7 @@ function classView(r,c){
     startSession(c,order.slice(0,10),{title:(units.find(x=>x.id===u)||{}).name||"Unit"}); });
   wireGuides(c);
   const ed=$("#sbEdit"); if(ed) ed.onclick=()=>{ const dr=JSON.parse(JSON.stringify(c)); if(c.builtin){ const ex=S.cache["cls-x-"+c.id]||{}; dr.items=JSON.parse(JSON.stringify(ex.items||[])); } show("preview",{cid:c.id,draft:dr,editing:true}); };
-  const del=$("#sbDel"); if(del) del.onclick=async()=>{ if(del.dataset.sure!=="1"){ del.dataset.sure="1"; del.textContent="Tap again to delete for good"; return; }
-    m.order=m.order.filter(x=>x!==c.id); delete m.exam[c.id]; save("meta"); await delDoc("cls-"+c.id); await delDoc("srs-"+c.id); show("home"); };
+  const del=$("#sbDel"); if(del) del.onclick=async()=>{ if(!(await confirmDelete(c))) return del.focus(); await deleteClass(c); show("home"); };
 }
 /* study guides added to this class: quiz on one guide's questions, or remove it with its questions */
 function guideItems(c,g){ return itemsOf(c).filter(it=>it.src===g.id); }
