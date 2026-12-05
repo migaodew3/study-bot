@@ -63,7 +63,7 @@ function sections(text){
 }
 
 /* ---------- 2. facts in a section ---------- */
-const BADTERM=/^(note|notes|example|examples|worked example|e\.g|i\.e|tip|tips|hint|answer|answers|correct answer|question|questions|why|how|what|step \d+|steps?|warning|important|remember|key|key idea|see|source|ex|vs|total|date|time|name|covers|result|results|speaker notes|experiment|summary|overview|goal|goals|purpose|format|definition|meaning|rule|rules|trap|traps|watch out|careful|common mistake|mistake|practice|solution|check|answer key|self-test|review|recap|also|instead|today|why it matters|advantages?|disadvantages?|pros|cons|benefits?|drawbacks?|shows|back|front|person|people|rispondi|vocabulary|imperative|the structure|the tricky part|the big idea|a note on notation|potential .*|once .*|add|never|always|use|avoid|don't|do not|everyone else)$/i;
+const BADTERM=/^(true or false|true\/false|t\/f|compare|contrast|explain|describe|define|discuss|identify|list|note|notes|example|examples|worked example|e\.g|i\.e|tip|tips|hint|answer|answers|correct answer|question|questions|why|how|what|step \d+|steps?|warning|important|remember|key|key idea|see|source|ex|vs|total|date|time|name|covers|result|results|speaker notes|experiment|summary|overview|goal|goals|purpose|format|definition|meaning|rule|rules|trap|traps|watch out|careful|common mistake|mistake|practice|solution|check|answer key|self-test|review|recap|also|instead|today|why it matters|advantages?|disadvantages?|pros|cons|benefits?|drawbacks?|shows|back|front|person|people|rispondi|vocabulary|imperative|the structure|the tricky part|the big idea|a note on notation|potential .*|once .*|add|never|always|use|avoid|don't|do not|everyone else)$/i;
 const BADSTART=/^(once|after|before|while|as|since|until|unless|although|whether|now|first|next|finally|ex\.?|e\.g|\W*\d+%|these|this|that|those|it|its|they|there|here|for|in|on|at|by|with|from|if|when|because|so|but|and|or|then|also|note|a useful|one|each|every|all|some|most|many|both|only|why|how|what|which|who)\b/i;
 const BADSTART_LOOSE=/^(these|this|that|those|it|its|they|there|here|ex\.?|e\.g|note|also|one|each|every|some|most|many|both|why|how|what|which|who|when|if|because|so|but|and|or|then|first|next|finally|now)\b/i;
 const BADPHRASE=/^(for example|for instance|in addition|in other words|in short|in general|as a result|on the other hand|at the end|in this case|by contrast|in contrast)$/i;
@@ -131,8 +131,8 @@ function concise(def,max){ max=max||110; def=clean(def).replace(/^[:–—=-]\s*
 const VERBS="is|are|was|were|be|has|have|had|can|cannot|must|should|will|would|do|does|did|never|always|not|only|gets?|makes?|uses?|takes?|gives?|means?|refers?|involves?|includes?|measures?|controls?|describes?|shows?|happens?|occurs?|causes?|allows?|starts?|ends?|becomes?|changes?|keeps?|stays?|helps?|requires?|depends?|provides?|tells?|compares?|evaluates?|captures?|isolates?|looks?|applies|apply|reach(es)?|flex(es)?|enters?|motivates?|matters?|belongs?|appears?|follows?|drives?|exceeds?|falls?|rises?|lowers?|raises?|cancels?|washes|moves?|counts?|leaves?|stays?";
 const hasVerb=s=>new RegExp(`\\b(${VERBS})\\b`,"i").test(s)||/\b[a-z]{3,}ed\b/i.test(s);
 /* "the division's operating income exceeds …" is a statement, not a noun phrase */
-const isClause=s=>new RegExp(`^(?:a|an|the|this|that|these|every|each|many|most|some|all|no)?\\s*(?:[\\w'’-]+\\s+){0,5}?(${VERBS.replace(/\|never\|always\|not\|only/,"")})\\b`,"i").test(clean(s))&&!/^(a|an|the)\s+\w+\s+(that|which|who|when|where)\b/i.test(clean(s));
-const isNP=s=>/^(a|an|the)\s/i.test(clean(s))&&!isClause(clean(s).replace(/^(a|an|the)\s+/i,"x "));
+const isClause=s=>new RegExp(`^(?:a|an|the|this|that|these|every|each|many|most|some|all|no)?\\s*(?:[\\w'’-]+\\s+){0,5}?(${VERBS.replace(/\|never\|always\|not\|only/,"")})\\b`,"i").test(clean(s))&&!/^(a|an|the)\s+(?:[\w-]+\s+){1,2}(that|which|who|whose|when|where|in which)\b/i.test(clean(s));
+const isNP=s=>{ const c=clean(s); if(/^(a|an|the)\s/i.test(c)) return !isClause(c.replace(/^(a|an|the)\s+/i,"x ")); return /^[a-z]{3,}s\s+(that|which|who|whose|with|of|in|on|from|living|found|used|made)\b/i.test(c)&&!/^(is|was|has|does|this|thus|always|perhaps|its|his|yes|less|unless)\s/i.test(c); };
 const isPart=s=>/^([a-z]+ly\s+)?[a-z]+(ed|en)\b|^based\b|^(changing|using|taking|making|getting|being|having|paying|buying|selling|comparing|measuring|giving|keeping|holding)\b/i.test(clean(s));
 
 /* ---- a tiny calculator for formulas (no eval) ---- */
@@ -173,7 +173,7 @@ function kindOf(name){ const n=" "+name.toLowerCase().replace(/[^a-z0-9μσ₀̄
   if(/ (per unit|per hour|per yard|per pound|per bag|per item|of input) /.test(n)&&/ (quantity|hours|yards|pounds|amount) /.test(n)||/ (hours|yards|pounds|minutes) per /.test(n)) return "small";
   if(/^ p $|probability|proportion/.test(n)) return "prob";
   if(/ (price|wage|rate per|cost per|sales price|unit cost|hourly rate|ap|sp|sr|ar) |^ (rate) $/.test(n)) return "money";
-  if(/ (unit sales|units|production|quantity|hours|inventory|yards|pounds|bags|items|atq|stq|aq|sq|ah|sh|count|output|volume|sold|produced|needs|needed|customers|students|people) /.test(n)) return "qty";
+  if(/ (unit sales|units|production|quantity|hours|kcal|calories|energy|inventory|yards|pounds|bags|items|atq|stq|aq|sq|ah|sh|count|output|sales volume|sold|produced|needs|needed|customers|students|people) /.test(n)) return "qty";
   if(/ (income|sales|revenue|assets|investment|costs?|expenses?|budget|cash|profit|earnings|payable|receivable|capital|equity|debt|principal|amount|balance|purchases|cogs|payments?|collections?|interest|dividends?|variance|overhead|labor) /.test(n)) return "big";
   if(/^ n $/.test(n)) return "n"; if(/^ (μ|μ₀|mu|mean) $/.test(n)) return "mu"; if(/^ (σ|sigma|sd|s) $/.test(n)) return "sd"; if(/^ (x|x̄) $/.test(n)) return "x"; if(/^ z $/.test(n)) return "z";
   return "plain"; }
@@ -196,14 +196,14 @@ function pickVals(vars,seed,sample){ let x=seed||11; const r=()=>{ x=(x*9301+492
 const fmtN=(n,k)=>{ if(k==="pct") return n+"%"; if(k==="money") return "$"+n.toFixed(2).replace(/\.00$/,""); if(k==="big") return "$"+Math.round(n).toLocaleString("en-US"); if(k==="prob"||k==="z"||k==="ratio"||k==="small") return String(n); return Math.abs(n)>=1000?Math.round(n).toLocaleString("en-US"):String(Math.round(n*100)/100); };
 /* a practice problem from a formula, with fresh numbers */
 function problem(name,rhs,seed,opt){ opt=opt||{};
-  const P=parseRHS(rhs); if(!P||P.vars.length<2||P.vars.length>5) return null;
+  const P=parseRHS(rhs); if(!P||P.vars.length<1||P.vars.length===1&&!/(^|\s)\d/.test(P.expr)||P.vars.length>5) return null;
   if(P.vars.some(v=>/^(it|this|that|they|them|which|what|value|values|number|amount)$/i.test(v))) return null;
-  for(let tries=0;tries<6;tries++){
+  for(let tries=0;tries<10;tries++){
     const {v,kinds}=pickVals(P.vars,seed+tries*977,opt.sample);
     const use=v.map((x,i)=>kinds[i]==="pct"?x/100:x);
     let res=calc(P.expr,use); if(!isFinite(res)||isNaN(res)) continue;
     if(/variance/i.test(name)) res=Math.abs(res);
-    if(res<0) continue;
+    if(res<0) continue; if(res!==0&&Math.abs(res)<0.1&&!kinds.includes("prob")&&!/rate|ratio|probability|proportion|share|percent|%/i.test(name)) continue;
     const pctOut=/\b(roi|return on|rate|margin|percent|%|yield)\b/i.test(name)&&res<5&&!/residual|income|\$/i.test(name);
     if(pctOut&&(res>0.6||res<0.01)) continue;
     const money=!pctOut&&(kinds.includes("big")||kinds.includes("money")&&/cost|price|variance|income|revenue|sales|budget|\$|interest|payment|wage|labor|overhead|purchases|amount/i.test(name));
@@ -267,8 +267,9 @@ function whatQ(s){ s=clean(s); if(PUA.test(s)||/\$\d|\d{2,}/.test(s)) return nul
   let obj=m[3], q2=q; const io=obj.match(/^((?:a|the)\s+)?(managers?|you|us|readers?|investors?|users?|decision[- ]makers?)\s+(?:that\s+)?/i);
   if(io&&/^(tells|shows)$/.test(m[2])){ obj=obj.slice(io[0].length); q2=q.replace(/\?$/,` ${io[0].trim().replace(/\s+that$/i,"")}?`); }
   return {p:q2.replace(/\s+/g," "),a:ucFirst(noDot(obj)),why:endDot(s)}; }
-const SWAP=[["sold","produced"],["forward","backward"],["purchased","used"],["variable","fixed"],["favorable","unfavorable"],["higher","lower"],["increase","decrease"],["increases","decreases"],["more","fewer"],["before","after"],["left","right"],["never","always"],["positive","negative"],["income statement","cash budget"],["pre-test","post-test"],["percentage","dollar amount"],["actual","budgeted"],["revenue","expense"],["wider","narrower"],["larger","smaller"],["one-sided","two-sided"],["public","private"],["minimum","maximum"],["floor","ceiling"],["buying","selling"],["buyer","seller"],["debit","credit"],["assets","liabilities"],["input","output"],["first","last"],["above","below"],["rises","falls"],["direct","indirect"],["independent","dependent"],["population","sample"]];
-function falsify(s){ for(const [a,b] of SWAP){ for(const [x,y] of [[a,b],[b,a]]){ const re=new RegExp(`\\b${x}\\b`,"i"); if(re.test(s)&&!new RegExp(`\\b${y}\\b`,"i").test(s)) return {f:s.replace(re,m=>m[0]===m[0].toUpperCase()?ucFirst(y):y),from:x,to:y}; } } return null; }
+const SAFE=[["high","low"],["cold","warm"],["producers","consumers"],["deep","shallow"],["inside","outside"],["higher","lower"],["increase","decrease"],["increases","decreases"],["larger","smaller"],["positive","negative"],["minimum","maximum"],["rises","falls"],["wider","narrower"],["harder","easier"],["faster","slower"]];
+const SWAP=[["high","low"],["cold","warm"],["producers","consumers"],["deep","shallow"],["inside","outside"],["harder","easier"],["sold","produced"],["forward","backward"],["purchased","used"],["variable","fixed"],["favorable","unfavorable"],["higher","lower"],["increase","decrease"],["increases","decreases"],["more","fewer"],["before","after"],["left","right"],["never","always"],["positive","negative"],["income statement","cash budget"],["pre-test","post-test"],["percentage","dollar amount"],["actual","budgeted"],["revenue","expense"],["wider","narrower"],["larger","smaller"],["one-sided","two-sided"],["public","private"],["minimum","maximum"],["floor","ceiling"],["buying","selling"],["buyer","seller"],["debit","credit"],["assets","liabilities"],["input","output"],["first","last"],["above","below"],["rises","falls"],["direct","indirect"],["independent","dependent"],["population","sample"]];
+function falsify(s,safe){ const L=safe?SAFE:SWAP; for(const [a,b] of L){ if(SAFE.some(p=>p[0]===a&&p[1]===b)){ const ra=new RegExp(`\\b${a}\\b`,"gi"), rb=new RegExp(`\\b${b}\\b`,"gi"); const na=(s.match(ra)||[]).length, nb=(s.match(rb)||[]).length; if(na===1&&nb===1){ const f=s.replace(ra,"\u0001").replace(rb,m=>m[0]===m[0].toUpperCase()?ucFirst(a):a).replace(/\u0001/,m=>b); return {f,from:a,to:b}; } } for(const [x,y] of [[a,b],[b,a]]){ const re=new RegExp(`\\b${x}\\b`,"i"); if(re.test(s)&&!new RegExp(`\\b${y}\\b`,"i").test(s)) return {f:s.replace(re,m=>m[0]===m[0].toUpperCase()?ucFirst(y):y),from:x,to:y}; } } return null; }
 const LANG=t=>/#include|std::|cout|cin\s*>>|int main/.test(t)?"C++":/\bdef \w+\(|print\(|import \w+/.test(t)?"Python":/public static|System\.out/.test(t)?"Java":/console\.log|function \w+\(|=>/.test(t)?"JavaScript":"code";
 
 function build(text,opt){
@@ -280,10 +281,15 @@ function build(text,opt){
     seen.add(k); it.topic=sec.title||opt.fallbackTopic||"From your guide"; if(!it.why) it.why=sec.title?`See “${sec.title}” in your guide.`:"From your guide."; it.offline=true; items.push(it); return true; };
   const mcMode=/multiple choice|true\/false|\bmc\b/i.test(text.slice(0,4000)+" "+(opt.prod||[]).join(" "));
   const allDefs=[];
-  secs.forEach(sec=>{ sec.defs=[]; sec.forms=[]; sec.qa=[]; sec.bul=[]; sec.prose=[]; sec.tables=[]; sec.bold=new Set(); sec.lists=[]; sec.code=[]; sec.rules=[]; sec.pcts=[]; sec.pros=[];
+  secs.forEach(sec=>{ sec.tf=[]; sec.cmp=[]; sec.defs=[]; sec.forms=[]; sec.qa=[]; sec.bul=[]; sec.prose=[]; sec.tables=[]; sec.bold=new Set(); sec.lists=[]; sec.code=[]; sec.rules=[]; sec.pcts=[]; sec.pros=[];
     let tbl=null, list=null, lastDef=null;
     sec.lines.forEach((l,i)=>{
       const raw=l; const t=clean(unBullet(l)); const nx=sec.lines[i+1];
+      { const tfm=t.match(/^(?:true or false|true\/false|t\/f)\s*[:.?-]\s*(.{10,200}?)[.?]?\s*(?:\(\s*(true|false)\b\s*[—–:,.-]*\s*([^)]*)\))?\s*$/i);
+        if(tfm){ sec.tf.push({s:noDot(tfm[1]),ans:tfm[2]?tfm[2].toLowerCase()==="true":null,why:clean(tfm[3]||"")}); list=null; return; }
+        const cmpm=t.match(/^(?:compare|contrast)\s*:\s*(.+)$/i);
+        if(cmpm){ const ps=cmpm[1].split(/\s*;\s*|\.\s+(?=[A-Z])/).map(x=>clean(x).match(/^(?:an?|the)?\s*([A-Za-z][\w -]{1,30}?)\s+(?:is|are)\s+(.{8,160}?)\.?$/i)).filter(Boolean);
+          if(ps.length>=2){ const ds=ps.map(m=>({term:ucFirst(clean(m[1])),def:/^where\b/i.test(m[2])?"a place "+clean(m[2]):clean(m[2]),sec,soft:true})); ds.forEach(d=>{ sec.defs.push(d); allDefs.push(d); }); sec.cmp.push(ds); list=null; return; } } }
       if(isTable(l)){ const c=cells(l); if(!tbl){ tbl={head:c,rows:[]}; sec.tables.push(tbl); } else tbl.rows.push(c); return; } tbl=null;
       if(CODE.test(l)||/^\s*(int|void|double|float|char|bool|string|auto)\s+\*?\w+.*[;{)]\s*(\/\/.*)?$/.test(l)){ sec.code.push(l); list=null; return; }
       if(ADMIN.test(l)) return;
@@ -294,7 +300,9 @@ function build(text,opt){
       const bl=raw.match(/^\s*(?:[-•*–—·]\s*)?\*\*([^*]{12,160}?)\*\*\s*(.*)$/); if(bl&&/[.!]$/.test(clean(bl[1]))&&(hasVerb(bl[1])||IMPER.test(bl[1]))&&clean(bl[1]).replace(/\([^)]*\)/g,"").split(" ").length>=3&&!/^[A-Z][\w-]*( \([^)]*\))?( [a-z-]+){0,2}\.$/.test(clean(bl[1]))){ sec.rules.push({s:noDot(bl[1]),why:clean(bl[2])}); return; }
       (l.match(/\*\*([^*]{2,60})\*\*/g)||[]).forEach(b=>{ const tt=clean(b).replace(/[.:]$/,""); if(termOK(tt)) sec.bold.add(tt); });
       const pc=t.match(/^(advantages?|disadvantages?|pros|cons|benefits?|drawbacks?|limitations?)\s*:\s*(.{8,})$/i); if(pc){ sec.pros.push({kind:pc[1].toLowerCase(),text:noDot(pc[2]),about:lastDef?lastDef.term:sec.title}); return; }
-      if(/\?$/.test(t)&&t.length>=12&&t.length<=220&&!/^["“'‘]/.test(t)){ const ans=nx&&!/\?\s*$/.test(clean(nx))&&!isTable(nx)&&!/^#/.test(nx)?clean(unBullet(nx).replace(/^(answer|a)\s*[:.)-]\s*/i,"")):""; const ok=ans&&!/^(answer|a)\s*[:.)-]?\s*$/i.test(ans)&&!/^(day \d+|place date here|.*exit ticket.*|keep it ethical\.?|if yes,? then.*)$/i.test(ans)&&ans.split(" ").length>=3&&!/^([A-Z][a-z]*\s?){1,4}$/.test(ans); sec.qa.push({q:t,a:ok?ans:""}); list=null; return; }
+      /* "4. Explain why …" in a numbered list of questions is a question too */
+      if(sec.qa.length&&/^\s*\d+[.)]\s/.test(raw)&&/^(explain|describe|define|compare|contrast|list|name|identify|discuss|summari[sz]e|outline|state|give|calculate|find|compute|determine|show)\b/i.test(t)&&t.length>=15&&t.length<=220){ sec.qa.push({q:endDot(t),a:""}); list=null; return; }
+      if(/\?$/.test(t)&&t.length>=12&&t.length<=220&&!/^["“'‘]/.test(t)){ const ans=nx&&!/\?\s*$/.test(clean(nx))&&!(/^\s*\d+[.)]\s/.test(nx)&&/^\s*\d+[.)]\s/.test(raw))&&!/^(explain|describe|define|compare|contrast|list|name|identify|discuss|summari[sz]e|outline|state|give|calculate|find|compute|determine|show)\b/i.test(clean(unBullet(nx)))&&!isTable(nx)&&!/^#/.test(nx)?clean(unBullet(nx).replace(/^(answer|a)\s*[:.)-]\s*/i,"")):""; const ok=ans&&!/^(answer|a)\s*[:.)-]?\s*$/i.test(ans)&&!/^(day \d+|place date here|.*exit ticket.*|keep it ethical\.?|if yes,? then.*)$/i.test(ans)&&ans.split(" ").length>=3&&!/^([A-Z][a-z]*\s?){1,4}$/.test(ans); sec.qa.push({q:t,a:ok?ans:""}); list=null; return; }
       const pm=t.match(/^(\d+(?:\.\d+)?%)\s+([a-z].{5,90})$/i); if(pm&&(pm[2].match(/[a-z]{3,}/gi)||[]).length>=2&&!/\d/.test(pm[2])){ sec.pcts.push({v:pm[1],what:noDot(pm[2])}); return; }
       const wf=wordFormula(l,nx); if(wf){ sec.forms.push(wf); list=null; return; }
       const d=defOf(l); if(d){ d.sec=sec; sec.defs.push(d); allDefs.push(d); lastDef=d; if(list&&isBullet(l)) list.items.push(t); return; }
@@ -356,7 +364,7 @@ function build(text,opt){
     /* two or three related terms → compare them */
     { const grp=defs.filter(d=>defs.filter(x=>x.head&&x.head===d.head).length>=2);
       const pair=(grp.length>=2?grp:defs).slice(0,3);
-      if(pair.length>=2&&pair.length<=3&&defs.length<=4){ const nm=pair.map(label);
+      if(pair.length>=2&&pair.length<=3&&defs.length<=4&&!sec.cmp.length){ const nm=pair.map(label);
         add({k:"open",p:`Compare ${nm.length===2?nm.join(" and "):nm.slice(0,-1).join(", ")+" and "+nm[nm.length-1]}.`,pts:pair.map(d=>`${ucFirst(label(d))}: ${concise(d.def,100).a}`),a:pair.map(d=>`${ucFirst(label(d))}: ${concise(d.def,80).a}`).join(". "),mode:"type",selfOnly:true,why:"The difference between them is what exam questions usually test."},sec); } }
     /* 2. "pre-test (e.g., while, for) and post-test (e.g., do-while) loops" */
     sec.bul.concat(sec.prose,sec.lists.map(x=>x.title)).forEach(t=>{ if(PUA.test(t)) return;
@@ -415,11 +423,15 @@ function build(text,opt){
         if(init&&C.slice(wl,wl+6).some(l=>new RegExp(`${m[1]}\\+\\+|${m[1]}\\s*\\+=\\s*1`).test(l))) add({k:"num",p:`${m[1]} starts at ${init[1]}. After while (${m[1]} < ${m[2]}) { … ${m[1]}++; } finishes, what is ${m[1]}?`,num:Math.max(+init[1],+m[2]),tol:0,unit:"",why:`The loop stops the first time ${m[1]} < ${m[2]} is false, when ${m[1]} reaches ${Math.max(+init[1],+m[2])}.`},sec); } }
     /* 6. what a thing does, and why: "X compares A to B", "X is Y because Z" */
     { let w=0; sec.prose.concat(sec.bul).forEach(s=>{ s.split(/(?<=[.!?])\s+(?=[A-Z])/).forEach(x=>{ if(w>=3) return; const q=whyQ(x)||whatQ(x); if(q&&add({k:"card",p:q.p,a:q.a,why:q.why},sec)) w++; }); }); }
+    /* 7a. the guide's own true/false lines, and "Compare:" lines */
+    sec.tf.forEach(x=>{ if(x.ans===null) return; add({k:"mc",p:`True or false: ${endDot(ucFirst(x.s))}`,opts:["True","False"],ans:x.ans?0:1,why:`${x.ans?"True":"False"}${x.why?": "+endDot(ucFirst(x.why)):"."}`},sec); });
+    sec.cmp.forEach(ds=>{ add({k:"open",p:`Compare ${ds.map(d=>aOf(lcFirst(d.term))+lcFirst(d.term)).join(" and ")}.`,pts:ds.map(d=>`${ucFirst(d.term)}: ${concise(d.def,100).a}`),a:ds.map(d=>`${ucFirst(d.term)}: ${concise(d.def,80).a}`).join(". "),mode:"type",selfOnly:true,why:"The difference between them is what exam questions usually test."},sec); });
     /* 7. rules → true/false, about half of them flipped */
     { const rs=sec.rules.slice(); sec.prose.forEach(s=>{ s.split(/(?<=[.!?])\s+(?=[A-Z])/).forEach(x=>{ x=clean(x); if(x.length>=25&&x.length<=170&&/\b(not|never|always|only|cannot|must)\b/.test(x)&&!/\$\d|\d{3,}|^[A-Z][a-z]+ [A-Z]/.test(x)&&!PUA.test(x)&&!IMPER.test(x)&&!/^(it|this|that|they|these|those|which|here|there)\b/i.test(x)&&rs.length<6) rs.push({s:noDot(x),why:"",prose:true}); }); });
-      let flips=0, n=0; rs.filter(r=>!/^\S{1,4}[.:]["”]?\s/.test(r.s)&&!/:\s*\S{0,2}$/.test(r.s)&&((r.s.match(/["“”]/g)||[]).length%2===0)).slice(0,5).forEach((r,ri)=>{ const wantFalse=flips<=n/2; const fz=wantFalse?falsify(r.s):null; n++;
+      sec.bul.concat(sec.prose).forEach(s0=>{ s0.split(/(?<=[.!?])\s+(?=[A-Z])/).forEach(x=>{ x=clean(x); if(rs.length>=6||x.length<25||x.length>170||!/^[A-Z]/.test(x)||!/[.!]$/.test(x)||/[—–:"“”()]|\be\.g\b|^(if|when|once|after|before|exception|also|then|so|but|and|or)\b/i.test(x)||x.split(" ").length<5||!falsify(x,true)||/\$\d|\d{3,}/.test(x)||PUA.test(x)||IMPER.test(x)||/^(it|this|that|they|these|those|which|here|there)\b/i.test(x)||rs.some(r=>r.s===noDot(x))) return; rs.push({s:noDot(x),why:"",prose:true,swap:true}); }); });
+      let flips=0, n=0; rs.filter(r=>!/^(also|exception|then|so|but|and|or)\b|^[^.]{1,25}:\s|\b(the list|this list|this section|the table|see above|see below|listed above|listed below)\b/i.test(r.s)&&!/^\S{1,4}[.:]["”]?\s/.test(r.s)&&!/:\s*\S{0,2}$/.test(r.s)&&((r.s.match(/["“”]/g)||[]).length%2===0)).slice(0,5).forEach((r,ri)=>{ const wantFalse=flips<=n/2; const fz=wantFalse?falsify(r.s,!!r.swap):null; n++;
         if(fz){ flips++; add({k:"mc",p:`True or false: ${endDot(fz.f)}`,opts:["True","False"],ans:1,why:`False: ${endDot(r.s)}${r.why?" "+cap(r.why,160):""}`},sec); }
-        else if(!r.prose||ri<2) add({k:"mc",p:`True or false: ${endDot(r.s)}`,opts:["True","False"],ans:0,why:`True.${r.why?" "+cap(r.why,180):""}`.replace(/True\.$/,"True: that's the rule as the guide states it.")},sec); }); }
+        else if(!r.swap&&(!r.prose||ri<2)) add({k:"mc",p:`True or false: ${endDot(r.s)}`,opts:["True","False"],ans:0,why:`True.${r.why?" "+cap(r.why,180):""}`.replace(/True\.$/,"True: that's the rule as the guide states it.")},sec); }); }
     /* 8. percentages listed together: "75% conformed at least once / 33% … / 25% …" */
     if(sec.pcts.length>=2) sec.pcts.slice(0,3).forEach(x=>{ const vals=[...new Set(sec.pcts.map(y=>y.v).concat(["10%","50%","90%","5%"]))].filter(v=>v!==x.v);
       const opts=shuffled([x.v,...vals.slice(0,3)],hN(x.what)); const ctx=(T||"").replace(/^[A-Z]\.\s*/,"").replace(/\?$/,"");
@@ -438,10 +450,23 @@ function build(text,opt){
       else p=`${ucFirst(lcFirst(t))}: name ${n>=3?"two":"both"}.`;
       add({k:"open",p:p.replace(/\s+/g," "),pts:its.slice(0,6).map(x=>cap(x,110)),a:its.slice(0,4).map(x=>cap(x,70)).join("; "),mode:"type",selfOnly:true,why:`From the guide: ${its.slice(0,4).map(x=>cap(x,60)).join("; ")}.`},sec); });
     /* 10. the guide's own questions */
+    const allForms=secs.flatMap(x=>x.forms||[]);
     sec.qa.forEach(q=>{ if(q.a){ const c=concise(q.a,200); add({k:"card",p:q.q,a:c.a,why:c.rest||`From the guide: ${endDot(cap(q.a,160))}`},sec); return; }
       if(/\byou\b/i.test(q.q)&&!/^(what|how|why|explain|describe|name|list|which|when|who)\b/i.test(q.q)||/^(so|did|any questions)\b/i.test(q.q)) return;
       const qw=new Set(words(q.q));
-      const pts=defs.map(d=>`${ucFirst(label(d))}: ${concise(d.def,90).a}`).concat(sec.bul.map(b=>cap(b,100))).concat(sec.prose.map(p=>concise(p,110).a)).filter(x=>!PUA.test(x)&&words(x).some(w=>qw.has(w))).slice(0,4);
+      { const nums=(q.q.match(/\d[\d,]*(?:\.\d+)?/g)||[]).map(x=>+x.replace(/,/g,"")); const lq=q.q.toLowerCase();
+        if(nums.length) for(const f of allForms){ const P=parseRHS(f.rhs); if(!P||P.vars.length!==nums.length||!words(f.name).some(w=>qw.has(w))) continue;
+          const pos=P.vars.map(v=>{ let b=-1; words(v).forEach(w=>{ const i=lq.indexOf(w); if(i>=0&&(b<0||i<b)) b=i; }); return b; });
+          if(pos.some(p=>p<0)){ if(P.vars.length===1) pos[0]=0; else continue; }
+          const ord=pos.map((p,i)=>i).sort((a,b)=>pos[a]-pos[b]); const vals=[]; ord.forEach((vi,k)=>{ vals[vi]=nums[k]; });
+          let val; try{ val=calc(P.expr,vals); }catch(e){ continue; } if(!isFinite(val)) continue; val=Math.round(val*100)/100;
+          const sub=P.expr.replace(/@(\d+)/g,(m,k)=>String(vals[+k])).replace(/\s*\*\s*/g," × ").replace(/\s*\/\s*/g," ÷ ");
+          if(add({k:"num",p:q.q,num:val,tol:Number.isInteger(val)?0.5:Math.max(0.01,Math.abs(val)*0.005),unit:"",why:`${f.lhs} = ${f.rhs} = ${sub} = ${val.toLocaleString("en-US")}.`},sec)) return; } }
+      { const hit=allDefs.filter(d=>goodDef(d)&&d.term.length>=3&&new RegExp(`\\b${reEsc(d.term.toLowerCase().replace(/s$/,""))}s?\\b`,"i").test(q.q)).filter((d,i,a)=>a.findIndex(x=>x.term.toLowerCase()===d.term.toLowerCase())===i);
+        if(hit.length){ add({k:"open",p:q.q.replace(/^[A-Z]\.\s+/,""),pts:hit.slice(0,4).map(d=>`${ucFirst(label(d))}: ${concise(d.def,90).a}`),mode:"type",selfOnly:true,why:`From the guide: ${hit.slice(0,3).map(d=>`${ucFirst(label(d))}: ${endDot(concise(d.def,80).a)}`).join(" ")}`},hit[0].sec); return; } }
+      { const cand=[]; secs.forEach(x=>{ x.bul.concat(x.prose).forEach(t=>{ if(PUA.test(t)||/\?$/.test(t)) return; const n=words(t).filter(w=>qw.has(w)&&!/^(explain|describe|why|what|how|difference|between)$/.test(w)).length; if(n>=2) cand.push({t,n,sec:x}); }); });
+        cand.sort((a,b)=>b.n-a.n); if(cand.length){ add({k:"open",p:q.q.replace(/^[A-Z]\.\s+/,""),pts:cand.slice(0,3).map(c=>concise(c.t,110).a),mode:"type",selfOnly:true,why:"Key points from the guide."},cand[0].sec); return; } }
+      const pts=defs.map(d=>`${ucFirst(label(d))}: ${concise(d.def,90).a}`).concat(sec.bul.map(b=>cap(b,100))).concat(sec.prose.map(p=>concise(p,110).a)).filter(x=>!PUA.test(x)&&words(x).filter(w=>qw.has(w)).length>=2).slice(0,4);
       const notes=sec.prose.filter(p=>!/\?$/.test(p)).map(p=>concise(p,120).a).filter(x=>!PUA.test(x)).slice(0,3);
       if(pts.length) add({k:"open",p:q.q.replace(/^[A-Z]\.\s+/,""),pts,mode:"type",selfOnly:true,why:"Key points from the same part of the guide."},sec);
       else if(notes.length&&sec.qa.length<=3&&/^what (is|are)\b/i.test(q.q)) add({k:"open",p:q.q,pts:notes.slice(0,2),mode:"type",selfOnly:true,why:"From the notes that go with this question."},sec); });
@@ -460,14 +485,19 @@ function build(text,opt){
 /* ---------- 4. units: guide headings, or the class's own units when they match ---------- */
 function unitsFor(res,existing,guideName){
   const secs=res.secs.filter(s=>s.title); const units=[], map={};
-  const ex=(existing||[]).map(u=>({u,w:new Set(words(u.name+" "+(u.blurb||"")))}));
+  const GEN=/^(unit|units|chapter|part|module|section|week|lecture|lesson|topic|topics|review|exam|guide|notes|txt|pdf|docx|pptx|md|from|added|final|midterm)$/; const uw=t=>words(t).filter(w=>!GEN.test(w)&&!/^\d+$/.test(w));
+  const ex=(existing||[]).map(u=>({u,w:new Set(uw(u.name+" "+(/^(from|added)\b/i.test(u.blurb||"")?"":u.blurb||"")))}));
   const lvl=Math.min(...secs.map(s=>s.level).concat([9]));
   const blurb=guideName?`From ${cap(guideName,40)}`:"From your study guide";
   /* sections that match one of the class's units go there */
   const rest=[];
-  secs.forEach(s=>{ const sw=new Set(words(s.title)); let best=null,bs=0;
-    ex.forEach(e=>{ let n=0; sw.forEach(w=>{ if(e.w.has(w)) n++; }); const sc=n/Math.max(1,Math.min(sw.size,e.w.size)); if(sc>bs){ bs=sc; best=e.u; } });
-    if(best&&bs>=0.5) map[s.title]=best.id; else rest.push(s); });
+  const unum=t=>{ const m=/\b(?:unit|chapter|module|part|week|lecture|lesson|section)\s*(\d+)/i.exec(t||""); return m?m[1]:null; };
+  secs.forEach(s=>{ const sw=new Set(uw(s.title)), sn=unum(s.title); let best=null,bs=0,bn=0;
+    ex.forEach(e=>{ const en=unum(e.u.name); if(sn&&en&&sn!==en) return;
+      let n=0; sw.forEach(w=>{ if(e.w.has(w)) n++; }); let sc=n/Math.max(1,Math.min(sw.size,e.w.size)); if(sn&&en&&sn===en) sc+=1;
+      if(sc>bs){ bs=sc; best=e.u; bn=n; } });
+    /* one shared word out of two is not enough ("Marine Conservation" is not "Marine Organisms") */
+    if(best&&(bs>0.5||(bs===0.5&&bn>=2))) map[s.title]=best.id; else rest.push(s); });
   /* the rest: top-level headings start groups; at most 7 units, split evenly by question count */
   const groups=[]; rest.forEach(s=>{ if(s.level===lvl||!groups.length) groups.push([s]); else groups[groups.length-1].push(s); });
   const MAX=7; let parts=groups;
