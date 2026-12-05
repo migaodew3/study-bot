@@ -1,6 +1,6 @@
 /* Study BOT offline support: the page is network-first (updates show up when online),
    pdf.js and fonts are cache-first once fetched. */
-const V="study-bot-f84fad65";
+const V="study-bot-ba888554";
 const SHELL=["./","./index.html","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png"];
 const CDN=/^https:\/\/(cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
 self.addEventListener("install",e=>{ e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())); });
