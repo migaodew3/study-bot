@@ -28,7 +28,23 @@ function looksHeading(l,next){
 }
 /* "4 Congiuntivo presente: formation" → "Congiuntivo presente: formation"; "1 · Present subjunctive" → "Present subjunctive" */
 const headName=t=>cap(clean(t.replace(/\u2063/g,"")).replace(/^(front|back|side [ab12])\s*[:·–—-]\s*/i,"").replace(/^(\d+(\.\d+)*|[IVX]+|[A-Z])\s*[.)·:–—-]?\s+(?=\S)/,"").replace(/\s*\((examples? below|see below|continued|cont\.?)\)\s*$/i,""),70);
+/* flashcard lists (a Quizlet or Anki export: "term<TAB>definition", or "term - definition" lines) become "Term: definition" */
+const LIST=new Set();
+function cardList(text){ LIST.clear();
+  const ls=String(text||"").split("\n"); const body=ls.filter(l=>l.trim()&&!/^#/.test(l.trim()));
+  const TAB=/^([^\t]{1,80})\t+([^\t].*)$/, DASH=/^\s*(?:[-*•]\s+)?([^\-–—=:]{1,60}?)\s+(?:-|–|—|=)\s+(.{3,})$/;
+  const tabs=body.filter(l=>TAB.test(l)).length, dashes=body.filter(l=>DASH.test(l)&&!/[.?!]\s/.test(l.split(/\s[-–—=]\s/)[0])).length;
+  const cap=t=>{ const v=t.trim().replace(/^[-*•]\s+/,"").replace(/^./,c=>c.toUpperCase()); LIST.add(v.toLowerCase()); return v; };
+  if(tabs>=2&&tabs>=body.length*0.5) return ls.map(l=>{ const m=l.match(TAB); return m?`${cap(m[1])}: ${m[2].trim()}`:l; }).join("\n");
+  /* CSV: term,definition (quoted fields allowed); a Term,Definition header row is dropped */
+  const CSV=/^\s*(?:"([^"]{1,80})"|([^,"]{1,60})),\s*(?:"(.*)"|(.+))\s*$/;
+  const csv=body.filter(l=>{ const m=l.match(CSV); return m&&(m[1]||m[2]).trim().split(/\s+/).length<=6; }).length;
+  if(csv>=4&&csv>=body.length*0.8) return ls.filter(l=>!/^\s*"?(term|front|word|question)"?\s*,\s*"?(definition|back|meaning|answer)"?\s*$/i.test(l)).map(l=>{ const m=l.match(CSV); return m?`${cap(m[1]||m[2])}: ${(m[3]||m[4]).replace(/""/g,'"').trim()}`:l; }).join("\n");
+  if(dashes>=3&&dashes>=body.length*0.6) return ls.map(l=>{ const m=l.match(DASH); return m?`${cap(m[1])}: ${m[2].trim()}`:l; }).join("\n");
+  return text;
+}
 function sections(text){
+  text=cardList(text);
   let raw=String(text||"").split("\n").map(l=>l.replace(/\s+$/,""));
   { const out=[]; for(const l of raw){ const p=out[out.length-1];
       if(p&&l.trim()&&/^\s*[a-z)(]/.test(l)&&!/^\s*[a-z][.)]\s/.test(l)&&p.trim().length>=25&&!/[.:;!?}\]"”]$|^\s*(#|\|)/.test(p.trim())&&!CODE.test(p)&&!CODE.test(l)&&!/^\s*\/\//.test(l)) out[out.length-1]=/[a-z]-$/.test(p.trim())?p.trim()+l.trim():p+" "+l.trim(); else out.push(l); } raw=out; }
@@ -305,7 +321,7 @@ function build(text,opt){
       if(/\?$/.test(t)&&t.length>=12&&t.length<=220&&!/^["“'‘]/.test(t)){ const ans=nx&&!/\?\s*$/.test(clean(nx))&&!(/^\s*\d+[.)]\s/.test(nx)&&/^\s*\d+[.)]\s/.test(raw))&&!/^(explain|describe|define|compare|contrast|list|name|identify|discuss|summari[sz]e|outline|state|give|calculate|find|compute|determine|show)\b/i.test(clean(unBullet(nx)))&&!isTable(nx)&&!/^#/.test(nx)?clean(unBullet(nx).replace(/^(answer|a)\s*[:.)-]\s*/i,"")):""; const ok=ans&&!/^(answer|a)\s*[:.)-]?\s*$/i.test(ans)&&!/^(day \d+|place date here|.*exit ticket.*|keep it ethical\.?|if yes,? then.*)$/i.test(ans)&&ans.split(" ").length>=3&&!/^([A-Z][a-z]*\s?){1,4}$/.test(ans); sec.qa.push({q:t,a:ok?ans:""}); list=null; return; }
       const pm=t.match(/^(\d+(?:\.\d+)?%)\s+([a-z].{5,90})$/i); if(pm&&(pm[2].match(/[a-z]{3,}/gi)||[]).length>=2&&!/\d/.test(pm[2])){ sec.pcts.push({v:pm[1],what:noDot(pm[2])}); return; }
       const wf=wordFormula(l,nx); if(wf){ sec.forms.push(wf); list=null; return; }
-      const d=defOf(l); if(d){ d.sec=sec; sec.defs.push(d); allDefs.push(d); lastDef=d; if(list&&isBullet(l)) list.items.push(t); return; }
+      const d=defOf(l); if(d){ d.sec=sec; if(LIST.has(clean(d.term).toLowerCase())){ d.bold=true; d.list=true; } sec.defs.push(d); allDefs.push(d); lastDef=d; if(list&&isBullet(l)) list.items.push(t); return; }
       /* a short label followed by bullets is a list: "Advantages of decentralization", "- Three influential factors why …" */
       if(t.length<=80&&!/[.,;?]$/.test(t)&&t.split(" ").length<=10&&nx&&isBullet(nx)&&(!isBullet(l)||/^(two|three|four|five|six|\d)\s/i.test(t))){ list={title:noDot(t),items:[]}; sec.lists.push(list); return; }
       if(isBullet(l)&&t.length>=3&&t.length<=200){ sec.bul.push(t); if(list) list.items.push(t); return; }
@@ -335,9 +351,9 @@ function build(text,opt){
         const cc0=concise(clean(d.def)); if(T&&cc0.a.length<=160) add({k:"card",p:IMPER.test(d.term)?`${ucFirst(T).replace(/[?:]$/,"")}: how do you ${lcFirst(d.term).replace(/[.:]$/,"")}?`:`${ucFirst(T).replace(/[?:]$/,"")}: what ${/[^s]s$/.test(d.term)?"are":"is"} the ${lcFirst(d.term)}?`,a:ucFirst(cc0.a),why:cc0.rest?endDot(cc0.rest):endDot(cc0.a)},sec); return; }
       const exm=d.def.match(/\bExamples?:\s*([^.]{3,160})/i); const cc=concise(clean(d.def.replace(/\s*Examples?:\s*[^.]*\.?/i,"")));
       const nm=label(d), pl=isPlural(d.term); const np=isNP(cc.a), part=!np&&isPart(cc.a), inf=/^to\s/i.test(cc.a), clause=!np&&!part&&!inf;
-      const f=famOf(d).filter(x=>x!==d&&x.term.toLowerCase()!==d.term.toLowerCase()&&goodDef(x));
+      const f=(d.list?defs.filter(x=>x.list):famOf(d)).filter(x=>x!==d&&x.term.toLowerCase()!==d.term.toLowerCase()&&goodDef(x));
       const head=d.head&&d.head!==d.term.toLowerCase()&&f.filter(x=>x.head===d.head).length>=2?d.head:null;
-      const ask=/^[a-z]+(able|ible|ous|ful)$/i.test(d.term)?`What does “${lcFirst(d.term)}” mean?`:`What ${pl?"are":"is"} ${aOf(nm)}${nm}?`;
+      const ask=/^[a-z]+(able|ible|ous|ful)$/i.test(d.term)?`What does “${lcFirst(d.term)}” mean?`:`What ${pl?"are":"is"} ${d.list?"":aOf(nm)}${nm}?`;
       /* forward: what is it? (a statement about the term is turned around instead) */
       if(!clause||d.bold) add({k:"card",p:ACR(d.term)&&/^(measures|stands for)/i.test(d.def)?`What does ${d.term} measure?`:ask,a:ucFirst(cc.a),why:cc.rest?endDot(cc.rest):`${ucFirst(nm)}: ${endDot(cc.a)}`},sec);
       /* reverse, with wrong options from the same family */
@@ -470,13 +486,28 @@ function build(text,opt){
       const notes=sec.prose.filter(p=>!/\?$/.test(p)).map(p=>concise(p,120).a).filter(x=>!PUA.test(x)).slice(0,3);
       if(pts.length) add({k:"open",p:q.q.replace(/^[A-Z]\.\s+/,""),pts,mode:"type",selfOnly:true,why:"Key points from the same part of the guide."},sec);
       else if(notes.length&&sec.qa.length<=3&&/^what (is|are)\b/i.test(q.q)) add({k:"open",p:q.q,pts:notes.slice(0,2),mode:"type",selfOnly:true,why:"From the notes that go with this question."},sec); });
+    /* 10b. "✓ right way to say it" vs "✗ wrong ways": pick the right statement */
+    { const L=sec.lines.map(l=>clean(unBullet(l))); const ok=[], bad=[];
+      L.forEach((l,i)=>{ const m=l.match(/^(?:✓|✔|correct:|right:|do say:?)\s*(?:say:\s*)?(.+)$/i); if(m) ok.push(m[1]);
+        const b=l.match(/^(?:✗|✘|×|wrong:|incorrect:|don'?t say:?)\s*(?:all false:?\s*)?(.+)$/i);
+        if(b){ let t=b[1]; for(let j=i+1;j<L.length&&j<i+4&&!/^(✓|✔|✗|✘|×)/.test(L[j])&&!/^[A-Z][a-z]+ [a-z]/.test(L[j])||j<i+4&&/^[“"«]|^\d/.test(L[j]||"");j++) t+=" "+L[j]; bad.push(...t.split(/\s+·\s+|"\s*·\s*"|”\s*·\s*“/).map(x=>x.replace(/^["“\s]+|["”.\s]+$/g,"")).filter(x=>x.length>12&&x.length<130&&!/[\ue000-\uf8ff]/.test(x))); } });
+      if(ok.length&&bad.length>=2){ const right=ok[0].replace(/[\ue000-\uf8ff]/g,""); const r=right.split(/["”]\s*:\s/)[0].replace(/["“”]/g,"").trim();
+        if(r.length>12&&r.length<160){ const opts=shuffled([r,...bad.slice(0,3)],hN(r)); add({k:"mc",p:T?`${ucFirst(T).replace(/[?:.]$/,"")}: which statement is correct?`:"Which statement is correct?",opts,ans:opts.indexOf(r),why:`${endDot(right)} The others are common mistakes the guide warns about.`},sec); } } }
+    /* 10c. a value table on one line ("90% 1.645 95% 1.96 99% 2.576"): what value goes with each level? */
+    { let ctx=""; const seen=new Set();
+      sec.lines.forEach(l0=>{ const l=clean(unBullet(l0)); const pairs=[...l.matchAll(/(\d{2,3}(?:\.\d)?%)\s+(-?\d+(?:\.\d+)?)(?=\s|$)/g)];
+        if(pairs.length<2){ if(l&&!/^\d/.test(l)) ctx=l.replace(/[\ue000-\uf8ff]/g," ").split(/:\s|\s{2}|\bfind\b/)[0].replace(/[Φ(]+.*$/,"").trim(); return; }
+        const pre=l.slice(0,pairs[0].index).trim(); const c=(pre&&pre.split(" ").length<=6?pre:ctx).replace(/[:\s]+$/,"");
+        if(!c||c.split(" ").length>7) return;
+        pairs.filter(p=>/^(90|95|99)%$/.test(p[1])).forEach(p=>{ const key=c+p[1]; if(seen.has(key)) return; seen.add(key);
+          add({k:"card",p:`${ucFirst(c)}: what value goes with ${p[1]}?`,a:p[2],acc:[p[2]],why:`From the guide's table: ${pairs.map(x=>`${x[1]} → ${x[2]}`).join(", ")}.`},sec); }); }); }
     /* 11. nothing yet for this topic: one key sentence to recall */
     if(items.length===before&&T){ const facts=sec.prose.concat(sec.bul).filter(x=>!PUA.test(x)).map(x=>concise(x,120).a).filter(x=>x.split(" ").length>=5).slice(0,3);
       const keys=[...sec.bold].filter(k=>k.length>=3); let done=false;
       for(const s0 of sec.prose.concat(sec.bul)){ if(done) break; const s=clean(s0); if(s.length>180||s.split(" ").length<7||PUA.test(s)||/\$\d|\s{2}/.test(s)||/[a-z]\s[A-Z][a-z]+ [A-Z][a-z]+/.test(s)) continue;
         const k=keys.find(k=>new RegExp(`\\b${reEsc(k)}\\b`,"i").test(s)&&!new RegExp("^"+reEsc(k),"i").test(s));
         if(!k) continue; if(add({k:"card",p:s.replace(new RegExp(`\\b${reEsc(k)}\\b`,"i"),"_____"),a:k,acc:[k],why:endDot(s)},sec)) done=true; }
-      if(!done&&facts.length) add({k:"open",p:/^(how|why|what|when|which)\b/i.test(T)?`${ucFirst(T.replace(/\?$/,""))}?`:`What are the key ideas of ${lcFirst(T)}?`,pts:facts,a:facts.map(endDot).join(" "),mode:"type",selfOnly:true,why:"These are the main points the guide makes here."},sec); }
+      if(!done&&facts.length&&!/^(the )?(big idea|not enough|worked|examples?|summary|overview|misc|other|notes?|review)\b/i.test(T)&&!(/^[a-z]/.test(T)&&T.split(" ").length<=3)) add({k:"open",p:/^(how|why|what|when|which)\b/i.test(T)?`${ucFirst(T.replace(/\?$/,""))}?`:`What are the key ideas of ${lcFirst(T)}?`,pts:facts,a:facts.map(endDot).join(" "),mode:"type",selfOnly:true,why:"These are the main points the guide makes here."},sec); }
     sec.n=items.length-before;
   });
   return {secs:secs.map(s=>({title:s.title,level:s.level,n:s.n,words:words(s.title+" "+s.lines.slice(0,6).join(" "))})),topics,items};
