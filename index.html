@@ -531,6 +531,7 @@ footer{font-size:.8rem;color:var(--ink-faint);text-align:center}
 .mc{display:grid;gap:8px}
 .mc-o{text-align:left;background:var(--sheet);border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;font:inherit;font-size:1rem;color:var(--ink);cursor:pointer}
 .mc-o:hover:not(:disabled){border-color:var(--blue)}
+@media (hover:hover) and (pointer:fine){.mc-o[data-k]::before{content:attr(data-k);display:inline-block;min-width:1.4em;margin-right:8px;padding:0 4px;border:1px solid var(--line);border-radius:5px;font-size:.75rem;text-align:center;color:var(--muted,#888)}.mc-o:disabled::before{opacity:.5}#sbActs [data-g]::after{content:" " attr(data-g);font-size:.75em;opacity:.55}}
 .mc-o.ok{border-color:var(--green);background:var(--green-wash)}
 .mc-o.no{border-color:var(--red);background:var(--red-wash)}
 .s-acts{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;flex-wrap:wrap}
@@ -2215,7 +2216,7 @@ function rCard(it,e,c){
 }
 function rMc(it,e,c){
   const order=shuf(it.opts.map((o,i)=>i));
-  $("#sbItem").innerHTML=`<p class="s-q">${esc(it.p)}</p><div class="mc">${order.map(i=>`<button type="button" class="mc-o" data-o="${i}">${esc(it.opts[i])}</button>`).join("")}</div>${confRow()}`;
+  $("#sbItem").innerHTML=`<p class="s-q">${esc(it.p)}</p><div class="mc">${order.map((i,j)=>`<button type="button" class="mc-o" data-o="${i}" data-k="${j+1}">${esc(it.opts[i])}</button>`).join("")}</div>${confRow()}`;
   $("#sbActs").innerHTML=`<button class="btn" id="sbCheck" type="button" hidden>Skip</button>`;
   wireConf(e);
   const choose=i=>{ if(e.done) return; e.done=true; const ok=i===it.ans;
@@ -2753,6 +2754,14 @@ async function initDesktop(){
 
 /* ---------------- boot ---------------- */
 window.SB={itaReview,show,refresh:()=>{ if(V.name==="italian") itaDueBtn(); },store:{get:(k,d)=>get(k,d),set:(k,v)=>{ S.cache[k]=v; save(k); }}};
+/* Anki-style keys in a session: 1-9 picks an option, 1/2/3 grades Missed/Partly/Had it, Space shows the answer */
+D.addEventListener("keydown",ev=>{ if(V.name!=="session"||!sess||ev.metaKey||ev.ctrlKey||ev.altKey) return;
+  const a=D.activeElement, typing=a&&(a.tagName==="TEXTAREA"||a.tagName==="INPUT"||a.isContentEditable)&&!a.readOnly&&!a.disabled;
+  if(typing||D.querySelector("dialog[open]")) return;
+  if(/^[1-9]$/.test(ev.key)){ const n=+ev.key;
+    const g=D.querySelector(`#sbActs [data-g="${n}"]`); if(g){ ev.preventDefault(); g.click(); return; }
+    const o=$$(".mc-o:not(:disabled)")[n-1]; if(o){ ev.preventDefault(); o.click(); } return; }
+  if(ev.key===" "&&!(a&&a.tagName==="BUTTON")){ const sh=$("#sbShow"); if(sh){ ev.preventDefault(); sh.click(); } } });
 D.addEventListener("keydown",ev=>{ if(V.name==="session"&&ev.key==="Enter"&&sess&&sess.q[sess.i]&&sess.q[sess.i].done&&D.activeElement&&D.activeElement.tagName!=="TEXTAREA"&&D.activeElement.tagName!=="INPUT"&&D.activeElement.id!=="sbNext"){ ev.preventDefault(); next(); } });
 const ib=$("#itaBack"); if(ib) ib.onclick=()=>show("home");
 render();
