@@ -562,6 +562,9 @@ footer{font-size:.8rem;color:var(--ink-faint);text-align:center}
 
 /* forms */
 .form{display:flex;flex-direction:column;gap:14px;max-width:760px}
+.fixrow{font-size:.85rem;color:var(--ink-soft);margin-top:10px}.linkish{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}.fixform{margin-top:10px;display:flex;flex-direction:column;gap:10px}
+.bk-nudge{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 16px;padding:12px 16px;border:1px solid var(--line,#333);border-radius:14px;font-size:.9rem}.bk-nudge p{margin:0;flex:1 1 280px}.bk-nudge div{display:flex;gap:8px}
+#sbErr{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;max-width:min(560px,calc(100vw - 24px));background:#3b1d1d;color:#fbe9e9;border:1px solid #7a3434;border-radius:12px;padding:12px 40px 12px 14px;font-size:.88rem;line-height:1.4;box-shadow:0 8px 30px rgba(0,0,0,.35)}#sbErr span{opacity:.85}#sbErr button{position:absolute;top:8px;right:8px;background:none;border:0;color:inherit;cursor:pointer;width:24px;height:24px}#sbErr svg{width:16px;height:16px}
 .form label,.jr label{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:.9rem}
 .form fieldset{border:0;padding:0;margin:0}
 .form legend{font-weight:700;font-size:.9rem;margin-bottom:8px}
@@ -1056,7 +1059,23 @@ function looksHeading(l,next){
 }
 /* "4 Congiuntivo presente: formation" → "Congiuntivo presente: formation"; "1 · Present subjunctive" → "Present subjunctive" */
 const headName=t=>cap(clean(t.replace(/\u2063/g,"")).replace(/^(front|back|side [ab12])\s*[:·–—-]\s*/i,"").replace(/^(\d+(\.\d+)*|[IVX]+|[A-Z])\s*[.)·:–—-]?\s+(?=\S)/,"").replace(/\s*\((examples? below|see below|continued|cont\.?)\)\s*$/i,""),70);
+/* flashcard lists (a Quizlet or Anki export: "term<TAB>definition", or "term - definition" lines) become "Term: definition" */
+const LIST=new Set();
+function cardList(text){ LIST.clear();
+  const ls=String(text||"").split("\n"); const body=ls.filter(l=>l.trim()&&!/^#/.test(l.trim()));
+  const TAB=/^([^\t]{1,80})\t+([^\t].*)$/, DASH=/^\s*(?:[-*•]\s+)?([^\-–—=:]{1,60}?)\s+(?:-|–|—|=)\s+(.{3,})$/;
+  const tabs=body.filter(l=>TAB.test(l)).length, dashes=body.filter(l=>DASH.test(l)&&!/[.?!]\s/.test(l.split(/\s[-–—=]\s/)[0])).length;
+  const cap=t=>{ const v=t.trim().replace(/^[-*•]\s+/,"").replace(/^./,c=>c.toUpperCase()); LIST.add(v.toLowerCase()); return v; };
+  if(tabs>=2&&tabs>=body.length*0.5) return ls.map(l=>{ const m=l.match(TAB); return m?`${cap(m[1])}: ${m[2].trim()}`:l; }).join("\n");
+  /* CSV: term,definition (quoted fields allowed); a Term,Definition header row is dropped */
+  const CSV=/^\s*(?:"([^"]{1,80})"|([^,"]{1,60})),\s*(?:"(.*)"|(.+))\s*$/;
+  const csv=body.filter(l=>{ const m=l.match(CSV); return m&&(m[1]||m[2]).trim().split(/\s+/).length<=6; }).length;
+  if(csv>=4&&csv>=body.length*0.8) return ls.filter(l=>!/^\s*"?(term|front|word|question)"?\s*,\s*"?(definition|back|meaning|answer)"?\s*$/i.test(l)).map(l=>{ const m=l.match(CSV); return m?`${cap(m[1]||m[2])}: ${(m[3]||m[4]).replace(/""/g,'"').trim()}`:l; }).join("\n");
+  if(dashes>=3&&dashes>=body.length*0.6) return ls.map(l=>{ const m=l.match(DASH); return m?`${cap(m[1])}: ${m[2].trim()}`:l; }).join("\n");
+  return text;
+}
 function sections(text){
+  text=cardList(text);
   let raw=String(text||"").split("\n").map(l=>l.replace(/\s+$/,""));
   { const out=[]; for(const l of raw){ const p=out[out.length-1];
       if(p&&l.trim()&&/^\s*[a-z)(]/.test(l)&&!/^\s*[a-z][.)]\s/.test(l)&&p.trim().length>=25&&!/[.:;!?}\]"”]$|^\s*(#|\|)/.test(p.trim())&&!CODE.test(p)&&!CODE.test(l)&&!/^\s*\/\//.test(l)) out[out.length-1]=/[a-z]-$/.test(p.trim())?p.trim()+l.trim():p+" "+l.trim(); else out.push(l); } raw=out; }
@@ -1333,7 +1352,7 @@ function build(text,opt){
       if(/\?$/.test(t)&&t.length>=12&&t.length<=220&&!/^["“'‘]/.test(t)){ const ans=nx&&!/\?\s*$/.test(clean(nx))&&!(/^\s*\d+[.)]\s/.test(nx)&&/^\s*\d+[.)]\s/.test(raw))&&!/^(explain|describe|define|compare|contrast|list|name|identify|discuss|summari[sz]e|outline|state|give|calculate|find|compute|determine|show)\b/i.test(clean(unBullet(nx)))&&!isTable(nx)&&!/^#/.test(nx)?clean(unBullet(nx).replace(/^(answer|a)\s*[:.)-]\s*/i,"")):""; const ok=ans&&!/^(answer|a)\s*[:.)-]?\s*$/i.test(ans)&&!/^(day \d+|place date here|.*exit ticket.*|keep it ethical\.?|if yes,? then.*)$/i.test(ans)&&ans.split(" ").length>=3&&!/^([A-Z][a-z]*\s?){1,4}$/.test(ans); sec.qa.push({q:t,a:ok?ans:""}); list=null; return; }
       const pm=t.match(/^(\d+(?:\.\d+)?%)\s+([a-z].{5,90})$/i); if(pm&&(pm[2].match(/[a-z]{3,}/gi)||[]).length>=2&&!/\d/.test(pm[2])){ sec.pcts.push({v:pm[1],what:noDot(pm[2])}); return; }
       const wf=wordFormula(l,nx); if(wf){ sec.forms.push(wf); list=null; return; }
-      const d=defOf(l); if(d){ d.sec=sec; sec.defs.push(d); allDefs.push(d); lastDef=d; if(list&&isBullet(l)) list.items.push(t); return; }
+      const d=defOf(l); if(d){ d.sec=sec; if(LIST.has(clean(d.term).toLowerCase())){ d.bold=true; d.list=true; } sec.defs.push(d); allDefs.push(d); lastDef=d; if(list&&isBullet(l)) list.items.push(t); return; }
       /* a short label followed by bullets is a list: "Advantages of decentralization", "- Three influential factors why …" */
       if(t.length<=80&&!/[.,;?]$/.test(t)&&t.split(" ").length<=10&&nx&&isBullet(nx)&&(!isBullet(l)||/^(two|three|four|five|six|\d)\s/i.test(t))){ list={title:noDot(t),items:[]}; sec.lists.push(list); return; }
       if(isBullet(l)&&t.length>=3&&t.length<=200){ sec.bul.push(t); if(list) list.items.push(t); return; }
@@ -1363,9 +1382,9 @@ function build(text,opt){
         const cc0=concise(clean(d.def)); if(T&&cc0.a.length<=160) add({k:"card",p:IMPER.test(d.term)?`${ucFirst(T).replace(/[?:]$/,"")}: how do you ${lcFirst(d.term).replace(/[.:]$/,"")}?`:`${ucFirst(T).replace(/[?:]$/,"")}: what ${/[^s]s$/.test(d.term)?"are":"is"} the ${lcFirst(d.term)}?`,a:ucFirst(cc0.a),why:cc0.rest?endDot(cc0.rest):endDot(cc0.a)},sec); return; }
       const exm=d.def.match(/\bExamples?:\s*([^.]{3,160})/i); const cc=concise(clean(d.def.replace(/\s*Examples?:\s*[^.]*\.?/i,"")));
       const nm=label(d), pl=isPlural(d.term); const np=isNP(cc.a), part=!np&&isPart(cc.a), inf=/^to\s/i.test(cc.a), clause=!np&&!part&&!inf;
-      const f=famOf(d).filter(x=>x!==d&&x.term.toLowerCase()!==d.term.toLowerCase()&&goodDef(x));
+      const f=(d.list?defs.filter(x=>x.list):famOf(d)).filter(x=>x!==d&&x.term.toLowerCase()!==d.term.toLowerCase()&&goodDef(x));
       const head=d.head&&d.head!==d.term.toLowerCase()&&f.filter(x=>x.head===d.head).length>=2?d.head:null;
-      const ask=/^[a-z]+(able|ible|ous|ful)$/i.test(d.term)?`What does “${lcFirst(d.term)}” mean?`:`What ${pl?"are":"is"} ${aOf(nm)}${nm}?`;
+      const ask=/^[a-z]+(able|ible|ous|ful)$/i.test(d.term)?`What does “${lcFirst(d.term)}” mean?`:`What ${pl?"are":"is"} ${d.list?"":aOf(nm)}${nm}?`;
       /* forward: what is it? (a statement about the term is turned around instead) */
       if(!clause||d.bold) add({k:"card",p:ACR(d.term)&&/^(measures|stands for)/i.test(d.def)?`What does ${d.term} measure?`:ask,a:ucFirst(cc.a),why:cc.rest?endDot(cc.rest):`${ucFirst(nm)}: ${endDot(cc.a)}`},sec);
       /* reverse, with wrong options from the same family */
@@ -1498,13 +1517,28 @@ function build(text,opt){
       const notes=sec.prose.filter(p=>!/\?$/.test(p)).map(p=>concise(p,120).a).filter(x=>!PUA.test(x)).slice(0,3);
       if(pts.length) add({k:"open",p:q.q.replace(/^[A-Z]\.\s+/,""),pts,mode:"type",selfOnly:true,why:"Key points from the same part of the guide."},sec);
       else if(notes.length&&sec.qa.length<=3&&/^what (is|are)\b/i.test(q.q)) add({k:"open",p:q.q,pts:notes.slice(0,2),mode:"type",selfOnly:true,why:"From the notes that go with this question."},sec); });
+    /* 10b. "✓ right way to say it" vs "✗ wrong ways": pick the right statement */
+    { const L=sec.lines.map(l=>clean(unBullet(l))); const ok=[], bad=[];
+      L.forEach((l,i)=>{ const m=l.match(/^(?:✓|✔|correct:|right:|do say:?)\s*(?:say:\s*)?(.+)$/i); if(m) ok.push(m[1]);
+        const b=l.match(/^(?:✗|✘|×|wrong:|incorrect:|don'?t say:?)\s*(?:all false:?\s*)?(.+)$/i);
+        if(b){ let t=b[1]; for(let j=i+1;j<L.length&&j<i+4&&!/^(✓|✔|✗|✘|×)/.test(L[j])&&!/^[A-Z][a-z]+ [a-z]/.test(L[j])||j<i+4&&/^[“"«]|^\d/.test(L[j]||"");j++) t+=" "+L[j]; bad.push(...t.split(/\s+·\s+|"\s*·\s*"|”\s*·\s*“/).map(x=>x.replace(/^["“\s]+|["”.\s]+$/g,"")).filter(x=>x.length>12&&x.length<130&&!/[\ue000-\uf8ff]/.test(x))); } });
+      if(ok.length&&bad.length>=2){ const right=ok[0].replace(/[\ue000-\uf8ff]/g,""); const r=right.split(/["”]\s*:\s/)[0].replace(/["“”]/g,"").trim();
+        if(r.length>12&&r.length<160){ const opts=shuffled([r,...bad.slice(0,3)],hN(r)); add({k:"mc",p:T?`${ucFirst(T).replace(/[?:.]$/,"")}: which statement is correct?`:"Which statement is correct?",opts,ans:opts.indexOf(r),why:`${endDot(right)} The others are common mistakes the guide warns about.`},sec); } } }
+    /* 10c. a value table on one line ("90% 1.645 95% 1.96 99% 2.576"): what value goes with each level? */
+    { let ctx=""; const seen=new Set();
+      sec.lines.forEach(l0=>{ const l=clean(unBullet(l0)); const pairs=[...l.matchAll(/(\d{2,3}(?:\.\d)?%)\s+(-?\d+(?:\.\d+)?)(?=\s|$)/g)];
+        if(pairs.length<2){ if(l&&!/^\d/.test(l)) ctx=l.replace(/[\ue000-\uf8ff]/g," ").split(/:\s|\s{2}|\bfind\b/)[0].replace(/[Φ(]+.*$/,"").trim(); return; }
+        const pre=l.slice(0,pairs[0].index).trim(); const c=(pre&&pre.split(" ").length<=6?pre:ctx).replace(/[:\s]+$/,"");
+        if(!c||c.split(" ").length>7) return;
+        pairs.filter(p=>/^(90|95|99)%$/.test(p[1])).forEach(p=>{ const key=c+p[1]; if(seen.has(key)) return; seen.add(key);
+          add({k:"card",p:`${ucFirst(c)}: what value goes with ${p[1]}?`,a:p[2],acc:[p[2]],why:`From the guide's table: ${pairs.map(x=>`${x[1]} → ${x[2]}`).join(", ")}.`},sec); }); }); }
     /* 11. nothing yet for this topic: one key sentence to recall */
     if(items.length===before&&T){ const facts=sec.prose.concat(sec.bul).filter(x=>!PUA.test(x)).map(x=>concise(x,120).a).filter(x=>x.split(" ").length>=5).slice(0,3);
       const keys=[...sec.bold].filter(k=>k.length>=3); let done=false;
       for(const s0 of sec.prose.concat(sec.bul)){ if(done) break; const s=clean(s0); if(s.length>180||s.split(" ").length<7||PUA.test(s)||/\$\d|\s{2}/.test(s)||/[a-z]\s[A-Z][a-z]+ [A-Z][a-z]+/.test(s)) continue;
         const k=keys.find(k=>new RegExp(`\\b${reEsc(k)}\\b`,"i").test(s)&&!new RegExp("^"+reEsc(k),"i").test(s));
         if(!k) continue; if(add({k:"card",p:s.replace(new RegExp(`\\b${reEsc(k)}\\b`,"i"),"_____"),a:k,acc:[k],why:endDot(s)},sec)) done=true; }
-      if(!done&&facts.length) add({k:"open",p:/^(how|why|what|when|which)\b/i.test(T)?`${ucFirst(T.replace(/\?$/,""))}?`:`What are the key ideas of ${lcFirst(T)}?`,pts:facts,a:facts.map(endDot).join(" "),mode:"type",selfOnly:true,why:"These are the main points the guide makes here."},sec); }
+      if(!done&&facts.length&&!/^(the )?(big idea|not enough|worked|examples?|summary|overview|misc|other|notes?|review)\b/i.test(T)&&!(/^[a-z]/.test(T)&&T.split(" ").length<=3)) add({k:"open",p:/^(how|why|what|when|which)\b/i.test(T)?`${ucFirst(T.replace(/\?$/,""))}?`:`What are the key ideas of ${lcFirst(T)}?`,pts:facts,a:facts.map(endDot).join(" "),mode:"type",selfOnly:true,why:"These are the main points the guide makes here."},sec); }
     sec.n=items.length-before;
   });
   return {secs:secs.map(s=>({title:s.title,level:s.level,n:s.n,words:words(s.title+" "+s.lines.slice(0,6).join(" "))})),topics,items};
@@ -1733,6 +1767,14 @@ function healOrder(){
   m.order.push(...lost); save("meta"); return true;
 }
 async function delDoc(k){ S.gone.add(k); clearTimeout(S.timers[k]); S.timers[k]=null; delete S.cache[k]; try{localStorage.removeItem("sbx:"+k);}catch(e){} if(S.db){ try{ await (S.chain[k]||Promise.resolve()); await S.db.doc(`data/users/${S.uid}/${docKey(k)}`).delete(); }catch(e){} } }
+/* an error the app didn't expect is shown, not swallowed: a silent failure is how a "Save" that does nothing goes unnoticed */
+(()=>{ let shown=0; const say=msg=>{ if(Date.now()-shown<4000) return; shown=Date.now(); let b=D.getElementById("sbErr");
+    if(!b){ b=D.createElement("div"); b.id="sbErr"; b.setAttribute("role","alert"); D.body.appendChild(b); }
+    b.innerHTML=`<b>Something went wrong.</b> ${esc(String(msg||"").slice(0,140))} <span>What you've done so far is saved on this device. Try again, or reload.</span> <button type="button" aria-label="Close">${ICO.x}</button>`;
+    b.hidden=false; b.querySelector("button").onclick=()=>{ b.hidden=true; }; };
+  window.addEventListener("error",e=>{ if(e&&e.message&&!/ResizeObserver|Script error/.test(e.message)&&e.filename!==undefined) say(e.message); });
+  window.addEventListener("unhandledrejection",e=>{ const r=e&&e.reason; if(r&&r.code) return; /* storage codes are retried by save() */ say(r&&r.message||r); });
+})();
 async function initStore(){
   loadLocalAll();
   try{
@@ -1751,7 +1793,7 @@ async function initStore(){
       S.db.collection("data/users/"+S.uid).onSnapshot(snap=>{
         snap.docs.forEach(d=>{ if(!d.id.startsWith("sb-")) return; const k=d.id.slice(3);
           if(S.timers[k]||S.pending[k]>0||S.gone.has(k)) return; /* a local write is pending, or the doc is being deleted: ours wins */
-          S.cache[k]=d.data(); try{localStorage.setItem("sbx:"+k,JSON.stringify(S.cache[k]));}catch(e){} });
+          S.cache[k]=JSON.parse(JSON.stringify(d.data())); /* snapshots arrive frozen: keep an editable copy */ try{localStorage.setItem("sbx:"+k,JSON.stringify(S.cache[k]));}catch(e){} });
         healOrder();
         if(first){ first=false; res(); } else rerenderSoft();
       },()=>{ S.db=null; if(first){first=false;res();} });
@@ -1759,6 +1801,8 @@ async function initStore(){
     });
   }
   healOrder();
+  /* browser-only: ask the browser not to clear this site's storage under pressure (Safari otherwise drops it after a week unused) */
+  if(!S.db&&navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
   S.ready=true;
 }
 
@@ -1938,6 +1982,11 @@ function render(){
 }
 
 /* ---- home ---- */
+/* the public (browser-only) edition nudges for a backup once there's progress worth losing: weekly, snoozable for 3 days */
+function bkNudge(cs){ if(S.db) return false; const own=cs.filter(c=>!c.builtin&&!c.italian); if(!own.length) return false;
+  const studied=own.some(c=>Object.keys(cstate(c.id).cards||{}).length>=5); if(!studied) return false;
+  const n=k=>+(localStorage.getItem(k)||0), now=Date.now();
+  return now-n("sb-lastbk")>7*DAY&&now-n("sb-bksnooze")>3*DAY; }
 function home(r){
   const cs=classes(), al=allocation();
   const total=cs.reduce((a,c)=>a+(al[c.id]||0),0);
@@ -1950,6 +1999,7 @@ function home(r){
       <p class="sb-sub">${!cs.length?"Start a class and add your study guide (PDF, Word, slides or text). You'll get quizzed on every topic in it, and each question comes back right before you'd forget it.":total?"Split across your classes by how close each exam is. Anything over today's budget rolls to tomorrow on its own.":"Learn something new in a class, or run a pressure round to test recall cold."}</p></div>
     <button class="sb-ghost" id="sbSettings" type="button">${DK.api||!window.claude?"Settings":"Budget · Mac app"}</button>
   </section>
+  ${bkNudge(cs)?`<div class="bk-nudge" role="note"><p><b>Your progress lives only in this browser.</b> Clearing browsing data erases it. A backup file takes a second and lets you move to another device.</p><div><button class="btn mini" type="button" id="hBk">Download a backup</button><button class="sb-ghost sm" type="button" id="hBkLater">Later</button></div></div>`:""}
   <div class="sb-grid">
     ${cs.map(c=>{ const due=dueList(c).length, take=al[c.id]||0, nw=newList(c).length, ret=retention(c), m=mastery(c), ex=examOf(c.id);
       const left=ex&&ex>=t0?Math.round((ex-t0)/DAY):null;
@@ -1966,6 +2016,8 @@ function home(r){
       </article>`; }).join("")}
     <button class="sb-card add" id="sbNew" type="button">${ICO.plus}<b>New class</b><span>Tell it what you're studying and how you'll be tested. It picks the methods and writes the questions.</span></button>
   </div>`;
+  const hb=$("#hBk"); if(hb) hb.onclick=async()=>{ await downloadBackup(); render(); };
+  const hl=$("#hBkLater"); if(hl) hl.onclick=()=>{ try{ localStorage.setItem("sb-bksnooze",String(Date.now())); }catch(e){} render(); };
   $$("[data-open]").forEach(el=>{ const go=()=>{ const id=el.dataset.open; id==="ita"?show("italian"):show("class",{cid:id}); }; el.onclick=go; el.onkeydown=e=>{ if(e.target!==el) return; if(e.key==="Enter"||e.key===" "){e.preventDefault();go();} }; });
   $$("[data-del]").forEach(b=>{ b.onclick=async e=>{ e.stopPropagation(); const c=clsById(b.dataset.del); if(!c) return; if(await confirmDelete(c)){ await deleteClass(c); render(); } else b.focus(); }; b.onkeydown=e=>e.stopPropagation(); });
   $("#sbNew").onclick=()=>show("new");
@@ -1998,20 +2050,24 @@ function backupData(){ const out={app:"study-bot",v:1,at:new Date().toISOString(
   Object.keys(S.cache).forEach(k=>{ out.sb[k]=S.cache[k]; });
   try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&/^(ita-|ita_|sb-ai$)/.test(k)) out.local[k]=localStorage.getItem(k); } }catch(e){}
   return out; }
-function wireBackup(){
-  const msg=t=>{ const m=$("#bkMsg"); if(m) m.textContent=t; };
-  const o=$("#bkOut"); if(o) o.onclick=async()=>{ const name=`study-bot-backup-${ymd(today())}.json`;
+/* one backup routine for Settings and the home reminder; remembers when the last one was made */
+async function downloadBackup(msg){ msg=msg||(()=>{}); const name=`study-bot-backup-${ymd(today())}.json`;
+  const done=()=>{ try{ localStorage.setItem("sb-lastbk",String(Date.now())); }catch(e){} };
     /* inside Claude a page can't start a download itself: hand the file to the viewer's save prompt */
     const dl=window.claude&&window.claude.use?await window.claude.use("downloads").catch(()=>null):null;
-    if(dl){ try{ await dl.save({filename:name,data:JSON.stringify(backupData())}); msg("Saved."); }catch(e){ msg(e&&e.code==="declined"?"Not saved.":"The download didn't start here. Open Study BOT in a browser to back up."); } return; }
+    if(dl){ try{ await dl.save({filename:name,data:JSON.stringify(backupData())}); msg("Saved."); done(); }catch(e){ msg(e&&e.code==="declined"?"Not saved.":"The download didn't start here. Open Study BOT in a browser to back up."); } return; }
     try{ const blob=new Blob([JSON.stringify(backupData())],{type:"application/json"});
-      const a=D.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; D.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); msg("Saved to your downloads."); }
-    catch(e){ msg("The download didn't start. Try another browser."); } };
+      const a=D.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; D.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); msg("Saved to your downloads."); done(); }
+    catch(e){ msg("The download didn't start. Try another browser."); } }
+function wireBackup(){
+  const msg=t=>{ const m=$("#bkMsg"); if(m) m.textContent=t; };
+  const o=$("#bkOut"); if(o) o.onclick=()=>downloadBackup(msg);
   const i=$("#bkIn"); if(i) i.onchange=async()=>{ const f=i.files&&i.files[0]; if(!f) return;
     try{ const d=JSON.parse(await f.text()); if(!d||d.app!=="study-bot"||!d.sb) throw 0;
       if(!confirm(`Load the backup from ${String(d.at||"").slice(0,10)||"this file"}? It replaces the progress in this browser.`)) return;
       Object.entries(d.sb).forEach(([k,v])=>{ S.cache[k]=v; save(k); });
       Object.entries(d.local||{}).forEach(([k,v])=>{ try{ localStorage.setItem(k,v); }catch(e){} });
+
       msg("Loaded. Reloading…"); setTimeout(()=>location.reload(),600);
     }catch(e){ msg("That file isn't a Study BOT backup."); } };
 }
@@ -2251,9 +2307,32 @@ function finish(e,c,g,html,ok){
   $("#sbActs").innerHTML=`${ok&&it.k==="card"&&!sess.pressure?`<button class="btn quiet" id="sbEasy" type="button">Too easy</button>`:""}<button class="btn" id="sbNext" type="button">${sess.i+1>=sess.q.length?"Finish":"Next"}</button>`;
   const ez=$("#sbEasy"); if(ez) ez.onclick=()=>{ const st=cstate(c.id); if(first&&!(e.prev&&e.prev.seen===today())){ if(e.prev) st.cards[it.id]=e.prev; else delete st.cards[it.id]; st.day=e.prevDay; review(c.id,it.id,4,null); } next(); };
   const nx=$("#sbNext"); nx.onclick=next; nx.focus();
+  fixRow(e,c);
   if(ok&&(it.k==="mc")&&!sess.pressure){ /* stay so the explanation can be read */ }
 }
 function next(){ if(!sess) return; sess.i++; render(); }
+/* a wrong or unclear question can be fixed or removed right where you find it */
+function itemDocOf(c,id){ for(const k of ["cls-"+c.id,"cls-x-"+c.id]){ const d=S.cache[k]; if(d&&Array.isArray(d.items)&&d.items.some(x=>x.id===id)) return k; } return null; }
+function fixRow(e,c){
+  const it=e.it, k=itemDocOf(c,it.id); if(!k||sess.pressure) return;
+  const fb=$("#sbFb"); fb.insertAdjacentHTML("beforeend",`<p class="fixrow">Wrong or unclear? <button type="button" class="linkish" id="sbFixQ">Fix it</button> · <button type="button" class="linkish" id="sbDropQ">Remove it</button></p>`);
+  $("#sbDropQ").onclick=async()=>{ if(!await confirmBox("Remove this question?","It leaves this class and your review schedule. It can't be undone.","Remove")) return;
+    const d=S.cache[k]; d.items=d.items.filter(x=>x.id!==it.id); save(k);
+    const st=cstate(c.id); delete st.cards[it.id]; save("srs-"+c.id);
+    sess.q=sess.q.filter((x,j)=>j<=sess.i||x.it.id!==it.id); sess.res=sess.res.filter(r=>r.id!==it.id); next(); };
+  $("#sbFixQ").onclick=()=>{
+    const ansOf=()=>it.k==="mc"?(it.opts||[])[it.ans]:it.k==="num"?String(it.num):String(it.a||"");
+    fb.insertAdjacentHTML("beforeend",`<div class="form fixform"><label>Question<textarea id="fxP" rows="2">${esc(it.p)}</textarea></label>
+      <label>${it.k==="mc"?"Right option":it.k==="num"?"Right number":"Answer"}<textarea id="fxA" rows="2">${esc(ansOf())}</textarea></label>
+      <div class="cf-row"><button type="button" class="btn mini" id="fxSave">Save fix</button><button type="button" class="sb-ghost sm" id="fxNo">Cancel</button></div></div>`);
+    $("#sbFixQ").parentElement.hidden=true; $("#fxP").focus();
+    $("#fxNo").onclick=()=>{ $(".fixform").remove(); $(".fixrow").hidden=false; };
+    $("#fxSave").onclick=()=>{ const p=$("#fxP").value.trim(), a=$("#fxA").value.trim(); if(!p||!a) return;
+      const ch={p}; if(it.k==="mc"){ const o=it.opts.slice(); o[it.ans]=a; ch.opts=o; } else if(it.k==="num"){ const v=parseNum(a); if(isNaN(v)) return; ch.num=v; } else { ch.a=a; if(it.acc) ch.acc=[a]; }
+      const d=S.cache[k], x=d.items.find(y=>y.id===it.id); if(x) Object.assign(x,ch); Object.assign(it,ch); save(k);
+      $(".fixform").outerHTML=`<p class="fixrow">Fixed. You'll see the new version next time.</p>`; };
+  };
+}
 function sessEnd(r,c){
   sess.done=true;
   const main=sess.res.filter(x=>!x.re), got=main.filter(x=>x.g>=3).length, again=sess.res.filter(x=>x.re&&x.g>=3).length;
@@ -2509,7 +2588,8 @@ function newView(r,c){
     const title=$("#nTitle").value.trim();
     const prod=$$("#nCard .pick .pk input:checked").map(x=>PRODUCE.find(p=>p[0]===x.value)[1]);
     const warn=m=>{ $("#nFb").innerHTML=`<div class="fbk amber"><p>${m}</p></div>`; };
-    if(!title) return warn("Name the class first.");
+    if(!title) return warn("Name the class first."); { const dup=classes().find(x=>x.title.trim().toLowerCase()===title.toLowerCase());
+      if(dup&&$("#nGo").dataset.dup!==dup.id){ $("#nGo").dataset.dup=dup.id; $("#nFb").innerHTML=`<div class="fbk amber"><p>You already have a class called “${esc(dup.title)}”. <button type="button" class="linkish" id="nDupGo">Add this guide to it instead</button>, or press Build again to make a second one.</p></div>`; $("#nDupGo").onclick=()=>show("new",{cid:dup.id,more:true}); return; } }
     if(fz.busy()) return warn("Still reading your file. One moment…");
     if(!S.sample){ try{ const res=writeOnDevice({cls:null,title,prod,notes,files,n:0});
         const src=files.map(f=>f.text).join("\n")+"\n"+notes; const prof=profileFor(prod,src);
